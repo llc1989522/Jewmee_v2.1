@@ -1,0 +1,1021 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © linchaoliao
+
+//@version=5
+strategy("Jewmee v2.1 offline", overlay=false,initial_capital=10000,max_bars_back = 500)
+start = timestamp(2026, 01, 01, 0, 0)
+finish = timestamp(2026, 12, 31, 0, 0)
+
+
+
+window() =>
+    time >= start and time <= finish ? true : false
+
+
+//富途版SMA
+SMA(s, l, m) =>
+    _bcwsma = float(na)
+    _s = s
+    _l = l
+    _m = m
+    _bcwsma := (_m * _s + (_l - _m) * nz(_bcwsma[1])) / _l
+    _bcwsma
+
+
+
+
+
+
+//SPY/QQQ parameter
+
+//SPXL parameter
+
+buyPositionSize = ((strategy.initial_capital+strategy.netprofit) * 1.1)/close
+shortPositionSize = ((strategy.initial_capital+strategy.netprofit) * 0.4)/close
+
+
+N=5
+high_PART=(high-close)/(high-low)
+BODY_PART=(close-open)/(high-low)
+low_PART=(open-low)/(high-low)
+PULL_M=BODY_PART*0.8*volume
+PULL_UP=high_PART*0.2*volume
+PULL_DOWN=low_PART*0.2*volume
+WASH_M=BODY_PART*0.2*volume
+WASH_UP=high_PART*0.8*volume
+WASH_DOWN=low_PART*0.8*volume
+Z1=PULL_M+PULL_UP+PULL_DOWN
+F1=WASH_M+WASH_UP+WASH_DOWN
+INCREMENTAL=(Z1-F1)
+VA1=if close>close[1]
+    volume
+else
+    INCREMENTAL
+A1=(math.sum(VA1,N)-ta.lowest(VA1,N))/10000
+K1=SMA(A1,2,1)
+VARB1=low[1]
+VARC1=SMA(math.abs(low-VARB1),3,1)/SMA(math.max(low-VARB1,0),3,1)*100
+VARD1=ta.ema(VARC1*10,3)
+VARE1=ta.lowest(low,30)
+VARF1=ta.highest(VARD1,30)
+VALUE_ASSESSMENT=ta.highest(K1,200)/100
+K2=SMA(A1,3,1)/VALUE_ASSESSMENT
+D2=SMA(K2,3,1)
+J2=3*K2-2*D2
+
+
+RETAIL1=(ta.highest(VA1,24)-math.sum(VA1,24))/10000/VALUE_ASSESSMENT
+MM1=J2
+
+VARB=low[1]
+VARC=SMA(math.abs(low-VARB),3,1)/SMA(math.max(low-VARB,0),3,1)*100
+VARD=ta.ema(VARC*10,3)
+VARE=ta.lowest(low,30)
+VARF=ta.highest(VARD,30)
+
+BIG_MONEY_COND = if low<=VARE
+    (VARD+VARF*2)/2
+else 
+    0
+
+BIG_MONEY=ta.ema(BIG_MONEY_COND,3)/618
+
+BIG_MONEY1 = BIG_MONEY
+// BIG_MONEY1=if BIG_MONEY>300
+//     300
+// else
+//     BIG_MONEY
+
+//display
+plotcandle(0, BIG_MONEY1*2, 0, BIG_MONEY1*2, title='BIG_MONEY1',color = (BIG_MONEY1>-150) and (BIG_MONEY1>BIG_MONEY1[1]) ? color.rgb(211,109,117,0) : color.rgb(129,194,77,0))
+longCondition_1 = (BIG_MONEY1<BIG_MONEY1[1]) 
+longCondition_2 = (BIG_MONEY1[1]< BIG_MONEY1[2])
+longCondition_3 =  (BIG_MONEY1< BIG_MONEY1[2])
+longCondition_4 = (BIG_MONEY1> 1)
+
+HDLY_longCondition = longCondition_1 and longCondition_2 and longCondition_3 and longCondition_4
+
+// plot(series=BIG_MONEY1, title="BIG_MONEY_0", color=color.blue,linewidth=3)
+// plot(series=BIG_MONEY1[1], title="BIG_MONEY_1", color=color.blue,linewidth=3)
+// plot(series=BIG_MONEY1[2], title="BIG_MONEY_2", color=color.blue,linewidth=3)
+
+
+//********* HDLY ********* //
+
+
+
+
+RETAIL=100*(ta.highest(high,55)-close)/(ta.highest(high,55)-ta.lowest(low,55))
+RSV=(close-ta.lowest(low,34))/(ta.highest(high,34)-ta.lowest(low,34))*100
+K=SMA(RSV,3,1)
+D=SMA(K,3,1)
+J=3*K-2*D
+
+MM=J
+
+CC1=ta.ema(MM-RETAIL1,2)
+CC2=ta.ema(RETAIL-MM1,2)
+
+// plot(series=CC1, title="CC1", color=color.blue,linewidth=3)
+// plot(series=CC2, title="CC2", color=color.red,linewidth=3)
+
+//{BUY}
+VAR1F=(close-ta.lowest(low,27))/(ta.highest(high,27)-ta.lowest(low,27))*100
+VAR21=SMA(VAR1F,3,1)
+TREND=SMA(VAR21,3,1)
+POWERLINE=SMA(TREND,3,1)
+BUY= if ta.crossover(TREND,POWERLINE) and (TREND<30)
+    40
+else
+    -10
+
+//{SELL LITTLE}
+LC=close[2]
+RSI=SMA(math.max(close-LC,0),7,1)/SMA(math.abs(close-LC),7,1)*100
+SELL=RSI<=RSI[1] and RSI>=79
+
+//{SELL}
+VAR1=(close-ta.sma(close,6))/ta.sma(close,6)*100
+VAR2=(close-ta.sma(close,24))/ta.sma(close,24)*100
+VAR3=(close-ta.sma(close,32))/ta.sma(close,32)*100
+
+VAR4=(VAR1+VAR2+VAR3)/3
+COND2=VAR4>20 //and FILTER(VAR4<VAR4[1],5)
+
+
+
+
+//****************** Trend ******************//
+VAR1B=(ta.highest(high,9)-close)/(ta.highest(high,9)-ta.lowest(low,9))*100-70
+VAR2B=SMA(VAR1B,9,1)+100
+VAR3B=(close-ta.lowest(low,9))/(ta.highest(high,9)-ta.lowest(low,9))*100
+VAR4B=SMA(VAR3B,3,1)
+VAR5B=SMA(VAR4B,3,1)+100
+VAR6B=VAR5B-VAR2B
+//{TREND1=if(VAR6B>45,VAR6B-45,0),COLOR00FFFF,LINETHICK1}
+TREND1=if VAR6B>45
+    VAR6B-45
+else
+    0
+
+hline(50,title="STRONG_WEAK",color=color.green,linestyle=hline.style_dashed)
+
+//{BUY MORE}
+COND_BUYMORE=ta.crossover(MM,RETAIL)
+
+
+// plot(series=BUY, title="BUY", color=color.blue)
+// plotchar(MM,char='☠',color = COND2 ? color.green : na, location=location.absolute,size=size.small,title='SELL')
+plot(TREND1, title="TREND1", color=TREND1<TREND1[1]? color.black : color.green,linewidth=4)
+// plotchar(MM,char='✨',color = COND_BUYMORE ? color.green : na, location=location.absolute,size=size.small,title='BUY MORE',display=display.none)
+// plotchar(MM,char='🚶',color = SELL ? color.green : na, location=location.absolute,size=size.small,title='SELL LITTLE',display=display.none)
+
+
+
+
+RSI_Period = input(6, title='RSI Length')
+SF = input(5, title='RSI Smoothing')
+QQE = input(3, title='Fast QQE Factor')
+ThreshHold = input(3, title="Thresh-hold")
+//
+
+src = input(close, title="RSI Source")
+//
+
+//
+Wilders_Period = RSI_Period * 2 - 1
+
+
+Rsi = ta.rsi(src, RSI_Period)
+RsiMa = ta.ema(Rsi, SF)
+AtrRsi = math.abs(RsiMa[1] - RsiMa)
+MaAtrRsi = ta.ema(AtrRsi, Wilders_Period)
+dar = ta.ema(MaAtrRsi, Wilders_Period) * QQE
+
+longband = 0.0
+shortband = 0.0
+trend = 0
+
+DeltaFastAtrRsi = dar
+RSIndex = RsiMa
+newshortband = RSIndex + DeltaFastAtrRsi
+newlongband = RSIndex - DeltaFastAtrRsi
+longband := RSIndex[1] > longband[1] and RSIndex > longband[1] ? 
+   math.max(longband[1], newlongband) : newlongband
+shortband := RSIndex[1] < shortband[1] and RSIndex < shortband[1] ? 
+   math.min(shortband[1], newshortband) : newshortband
+cross_1 = ta.cross(longband[1], RSIndex)
+trend := ta.cross(RSIndex, shortband[1]) ? 1 : cross_1 ? -1 : nz(trend[1], 1)
+FastAtrRsiTL = trend == 1 ? longband : shortband
+////////////////////
+
+
+length = 50
+mult = 0.35
+basis = ta.sma(FastAtrRsiTL - 50, length)
+dev = mult * ta.stdev(FastAtrRsiTL - 50, length)
+upper = basis + dev
+lower = basis - dev
+color_bar = RsiMa - 50 > upper ? #00c3ff : RsiMa - 50 < lower ? #ff0062 : color.gray
+
+
+//
+// Zero cross
+QQEzlong = 0
+QQEzlong := nz(QQEzlong[1])
+QQEzshort = 0
+QQEzshort := nz(QQEzshort[1])
+QQEzlong := RSIndex >= 50 ? QQEzlong + 1 : 0
+QQEzshort := RSIndex < 50 ? QQEzshort + 1 : 0
+//  
+
+Zero = hline(0, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+
+////////////////////////////////////////////////////////////////
+
+RSI_Period2 = input(6, title='RSI Length')
+SF2 = input(5, title='RSI Smoothing')
+QQE2 = input(1.61, title='Fast QQE2 Factor')
+ThreshHold2 = input(3, title="Thresh-hold")
+
+src2 = input(close, title="RSI Source")
+//
+
+//
+Wilders_Period2 = RSI_Period2 * 2 - 1
+
+
+Rsi2 = ta.rsi(src2, RSI_Period2)
+RsiMa2 = ta.ema(Rsi2, SF2)
+AtrRsi2 = math.abs(RsiMa2[1] - RsiMa2)
+MaAtrRsi2 = ta.ema(AtrRsi2, Wilders_Period2)
+dar2 = ta.ema(MaAtrRsi2, Wilders_Period2) * QQE2
+longband2 = 0.0
+shortband2 = 0.0
+trend2 = 0
+
+DeltaFastAtrRsi2 = dar2
+RSIndex2 = RsiMa2
+newshortband2 = RSIndex2 + DeltaFastAtrRsi2
+newlongband2 = RSIndex2 - DeltaFastAtrRsi2
+longband2 := RSIndex2[1] > longband2[1] and RSIndex2 > longband2[1] ? 
+   math.max(longband2[1], newlongband2) : newlongband2
+shortband2 := RSIndex2[1] < shortband2[1] and RSIndex2 < shortband2[1] ? 
+   math.min(shortband2[1], newshortband2) : newshortband2
+cross_2 = ta.cross(longband2[1], RSIndex2)
+trend2 := ta.cross(RSIndex2, shortband2[1]) ? 1 : cross_2 ? -1 : nz(trend2[1], 1)
+FastAtrRsi2TL = trend2 == 1 ? longband2 : shortband2
+
+
+//
+// Zero cross
+QQE2zlong = 0
+QQE2zlong := nz(QQE2zlong[1])
+QQE2zshort = 0
+QQE2zshort := nz(QQE2zshort[1])
+QQE2zlong := RSIndex2 >= 50 ? QQE2zlong + 1 : 0
+QQE2zshort := RSIndex2 < 50 ? QQE2zshort + 1 : 0
+//  
+
+hcolor2 = RsiMa2 - 50 > ThreshHold2 ? color.silver :
+   RsiMa2 - 50 < 0 - ThreshHold2 ? color.silver : na
+plot(FastAtrRsi2TL - 50, title='QQE Line', color=color.white, transp=0, linewidth=2)
+plot(RsiMa2 - 50, color=hcolor2, transp=50, title='Histo2', style=plot.style_columns)
+
+Greenbar1 = RsiMa2 - 50 > ThreshHold2
+Greenbar2 = RsiMa - 50 > upper
+
+Redbar1 = RsiMa2 - 50 < 0 - ThreshHold2
+Redbar2 = RsiMa - 50 < lower
+plot(Greenbar1 and Greenbar2 == 1 ? RsiMa2 - 50 : na, title="QQE Up", style=plot.style_columns, color=#00c3ff, transp=0)
+plot(Redbar1 and Redbar2 == 1 ? RsiMa2 - 50 : na, title="QQE Down", style=plot.style_columns, color=#ff0062, transp=0)
+
+
+// QQE_value = (Greenbar1 and Greenbar2 == 1 ? RsiMa2 - 50 : na) or (Redbar1 and Redbar2 == 1 ? RsiMa2 - 50 : na) or (RsiMa2 - 50)
+// plot(QQE_value, title="QQE_value", color=color.blue,linewidth=3)
+
+
+
+
+
+
+//***** MCDX begin ****///
+
+RSIBaseBanker       = 50
+RSIPeriodBanker     = 50
+RSIBaseHotMoney     = 30
+RSIPeriodHotMoney   = 40
+SensitivityBanker   = 1.5
+SensitivityHotMoney = 0.7
+
+rsi_function(sensitivity, rsiPeriod, rsiBase) =>
+    rsi = sensitivity * (ta.rsi(close, rsiPeriod) - rsiBase)
+    if rsi > 20
+        rsi := 20
+    else if rsi < 0
+        rsi := 0
+    rsi
+
+rsi_Banker   = rsi_function(SensitivityBanker,   RSIPeriodBanker,   RSIBaseBanker)
+
+
+plot(rsi_Banker,   "Banker",    #ff0000, 6, plot.style_histogram)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//***** MRSI begin ********////
+
+// RSI Calculation
+LC_MR = close[1]
+TEMP1 = math.max(close - LC_MR, 0)
+TEMP2 = math.abs(close - LC_MR)
+RSI1 = SMA(TEMP1, 14,1) / SMA(TEMP2, 14,1) * 100
+
+// MACD Calculation
+DIF = ta.ema(close, 12) - ta.ema(close, 26)
+DEA = ta.ema(DIF, 9)
+MACD = (DIF - DEA) * 2
+
+// Variables for highest and lowest values
+N_MR = 300
+RSIH = ta.highest(RSI1, N_MR)
+RSIL = ta.lowest(RSI1, N_MR)
+
+RSI_M2 = (RSIH + RSIL) / 2
+RSI_A2 = RSIH - RSIL
+
+DIFH = ta.highest(DIF, N_MR)
+DEAH = ta.highest(DEA, N_MR)
+MACDH = ta.highest(MACD, N_MR)
+DIFL = ta.lowest(DIF, N_MR)
+DEAL = ta.lowest(DEA, N_MR)
+MACDL = ta.lowest(MACD, N_MR)
+MACDMAX = math.max(DIFH, math.max(DEAH, MACDH))
+MACDMIN = math.min(DIFL, math.min(DEAL, MACDL))
+MACD_M1 = (MACDMAX + MACDMIN) / 2
+MACD_A1 = MACDMAX - MACDMIN
+
+NEW_BASE = (0 - MACD_M1) * RSI_A2 / MACD_A1 + RSI_M2
+
+RSI_NEW = RSI1 - NEW_BASE
+
+rsiCrossBelow = ta.crossover(0, RSI_NEW)
+rsilesszero = (0 > RSI_NEW) 
+rsilargezero = (0 <= RSI_NEW) 
+// rsiCrossUp = ta.crossover(RSI_NEW, 0)
+
+plotchar(rsiCrossBelow,char='🚶',color =rsiCrossBelow? color.green:na, location=location.absolute,size=size.small,title='SELL LITTLE')
+// plot(0 >= RSI_NEW ? RSI_NEW : na, title='MRSI Down', style=plot.style_columns, color=color.new(#111111, 0))
+plot(RSI_NEW, title="MRSI", color=color.blue,linewidth=3)
+
+
+
+
+
+
+src1 = close
+window_len = 28
+
+v_len = 14
+price_spread = ta.stdev(high-low, window_len)
+
+v =   ta.cum(math.sign(ta.change(src1)) * volume)
+smooth = ta.sma(v, v_len)
+v_spread = ta.stdev(v - smooth, window_len)
+shadow = (v - smooth) / v_spread * price_spread
+
+out = shadow > 0 ? high + shadow : low + shadow
+
+//plot(out, style=line,linewidth=3, color=color)
+len10=input(1,title="OBV Length ")
+obvema=ta.ema(out,len10)
+
+//
+src_obv = obvema
+
+type = input(defval="DEMA", title="MA Type")
+showma = true
+len = input(9, title="MA Length ")
+showma1 = false
+len1 = 26
+showma2 =false
+len2 = 52
+
+nma(src, length1, length2) =>
+    lambda = length1 / length2
+	alpha = lambda * (length1 - 1) / (length1 - lambda)
+	ma1 = ta.ema(src, length1)
+	ma2 = ta.ema(ma1, length2)
+	nma = (1 + alpha) * ma1 - alpha * ma2
+	
+dema(src, len) => 
+    ma1 = ta.ema(src, len)
+    ma2 = ta.ema(ma1, len)
+    2 * ma1 - ma2
+
+tema(src, len) => 
+    ma1 = ta.ema(src, len)
+    ma2 = ta.ema(ma1, len)
+    ma3 = ta.ema(ma2, len)
+    3 * (ma1 - ma2) + ma3
+
+tdema(src, len) => 
+    ma1 = dema(src, len)
+    ma2 = dema(ma1, len)
+    ma3 = dema(ma2, len)
+    3 * (ma1 - ma2) + ma3
+
+ttema(src, len) => 
+    ma1 = tema(src, len)
+    ma2 = tema(ma1, len)
+    ma3 = tema(ma2, len)
+    3 * (ma1 - ma2) + ma3
+
+tnma(src, len) => 
+    ma1 = nma(src, len, 3)
+    ma2 = nma(ma1, len, 3)
+    ma3 = nma(ma2, len, 3)
+    3 * (ma1 - ma2) + ma3
+
+hma(src, len) => ta.wma(2*ta.wma(src, len/2)-ta.wma(src, len), math.round(math.sqrt(len)))
+
+thma(src, len) => 
+    ma1 = hma(src, len)
+    ma2 = hma(ma1, len)
+    ma3 = hma(ma2, len)
+    3 * (ma1 - ma2) + ma3
+
+zlema(src, len) =>
+	lag = math.round((len - 1) / 2)
+	zlsrc = src + (src - src[lag])
+	ta.ema(zlsrc, len)
+
+zldema(src, len) =>
+	lag = math.round((len - 1) / 2)
+	zlsrc = src + (src - src[lag])
+	dema(zlsrc, len)
+	
+zltema(src, len) =>
+	lag = math.round((len - 1) / 2)
+	zlsrc = src + (src - src[lag])
+	tema(zlsrc, len)
+	
+dzlema(src, len) => 
+    ma1 = zlema(src, len)
+    ma2 = zlema(ma1, len)
+    2 * ma1 - ma2
+
+tzlema(src, len) => 
+    ma1 = zlema(src, len)
+    ma2 = zlema(ma1, len)
+    ma3 = zlema(ma2, len)
+    3 * (ma1 - ma2) + ma3
+
+llema(src, len) =>
+	srcnew = 0.25*src + 0.5*src[1] + 0.25*src[2]
+	ta.ema(srcnew, len)
+	
+lltema(src, len) =>
+	srcnew = 0.25*src + 0.5*src[1] + 0.25*src[2]
+	tema(srcnew, len)
+
+myma(src, len) => 
+    if type == "EMA"
+        ta.ema(src, len)
+    else
+        if type == "DEMA"
+            dema(src, len)
+        else 
+            if type == "TEMA"
+                tema(src, len)
+            else 
+                if type == "TDEMA"
+                    tdema(src, len)
+                else
+                    if type == "TTEMA"
+                        ttema(src, len)
+                    else
+                        if type == "THMA"
+                            thma(src, len)
+                        else
+                            if type == "ZLEMA"
+                                zlema(src, len)
+                            else
+                                if type == "ZLDEMA"
+                                    zldema(src, len)
+                                else
+                                    if type == "ZLTEMA"
+                                        zltema(src, len)
+                                    else
+                                        if type == "DZLEMA"
+                                            dzlema(src, len)
+                                        else
+                                            if type == "TZLEMA"
+                                                tzlema(src, len)
+                                            else
+                                                if type == "LLEMA"
+                                                    llema(src, len)
+                                                else
+                                                    if type == "NMA"
+                                                        nma(src, len, len1)
+                                                    else
+                                                        math.avg(ttema(src, len), tdema(src, len))
+        
+ma = showma ? myma(src_obv, len) : na
+slow_length = input(title="MACD Slow Length", defval=26)
+//signal_length = input(title="MACD Signal Smoothing", type=input.integer, minval = 1, maxval = 50, defval = 9)
+src12=close
+// plot(0,linewidth=3,color=color.black)
+// Calculating MACD
+slow_ma = ta.ema(src12, slow_length)
+macd =ma-slow_ma
+//signal_length=input(9)
+//signal = ema(macd, signal_length)
+//plot(signal,linewidth=2)
+src5 = macd
+len5 = input(2)
+offset = 0
+
+calcSlope(src5, len5) =>
+    sumX = 0.0
+    sumY = 0.0
+    sumXSqr = 0.0
+    sumXY = 0.0
+    for i = 1 to len5
+        val = src5[len5-i]
+        per = i + 1.0
+        sumX := sumX + per
+        sumY := sumY + val
+        sumXSqr := sumXSqr + per * per
+        sumXY := sumXY + val * per
+        
+        
+    slope = (len5 * sumXY - sumX * sumY) / (len5 * sumXSqr - sumX * sumX)
+    average = sumY / len5
+    intercept = average - slope * sumX / len5 + slope
+    [slope, average, intercept]
+
+var float tmp = na
+[s, a5, i] = calcSlope(src5, len5)
+
+tt1=(i + s * (len5 - offset))
+
+////script based on alex grover from https://www.tradingview.com/script/KzTi6CZP-T-Channels/
+p = 1,src15=tt1
+b5 = 0.,dev5 = 0.,oc = 0
+n5 = ta.cum(1) - 1
+a15 = ta.cum(math.abs(src15 - nz(b5[1],src15)))/n5*p
+b5 := src15 > nz(b5[1],src15) + a15 ? src15 : src15 < nz(b5[1],src15) - a15 ? src15 : nz(b5[1],src15)
+//----
+dev5 := ta.change(b5) ? a15 : nz(dev5[1],a15)
+
+//----
+oc := ta.change(b5) > 0 ? 1 : ta.change(b5) < 0 ? -1 : nz(oc[1])
+//----
+cs = oc == 1 ? color.blue : color.red
+//change(oc)>0
+
+
+plot(b5,color=cs,linewidth=4,transp=50,title="OBV_MACD")
+//
+
+down = ta.change(oc)<0 
+up = ta.change(oc)>0
+showsignal=input(false)
+plot(showsignal and up  ?tt1 :na, style=plot.style_cross, color=color.blue, linewidth=4, transp=0,offset=-1)
+plot(showsignal and down ?tt1 :na, style=plot.style_cross, color=color.red, linewidth=4, transp=0,offset=-1)
+
+//hist = macd - signal
+//barColor =hist >= 0 and hist> signal ? color.teal : hist > 0 and hist < signal ? color.lime : hist < 0 and hist < signal ? color.red : color.orange
+//plot(hist, color=barColor, style=plot.style_histogram, linewidth=3)
+
+
+
+upper_obv = tt1
+lower_obv = tt1
+
+// DIVS code
+piv = input(true, "Hide pivots?")
+shrt = false
+xbars = input(50, "period")
+hb = math.abs(ta.highestbars(upper_obv, xbars))
+lb = math.abs(ta.lowestbars(lower_obv, xbars))
+
+max = float(na)
+max_upper = float(na)
+min = float(na)
+min_lower = float(na)
+pivoth = bool(na)
+pivotl = bool(na)
+
+
+max := hb == 0 ? close : na(max[1]) ? close : max[1]
+max_upper := hb == 0 ? upper : na(max_upper[1]) ? upper : max_upper[1]
+min := lb == 0 ? close : na(min[1]) ? close : min[1]
+min_lower := lb == 0 ? lower : na(min_lower[1]) ? lower : min_lower[1]
+
+
+if close > max
+    max := close
+    max
+if upper > max_upper
+    max_upper := upper
+    max_upper
+if close < min_lower
+    min_lower := lower
+    min_lower
+if lower < min_lower
+    min_lower := lower
+    min_lower
+
+
+pivoth := max_upper == max_upper[2] and max_upper[2] != max_upper[3] ? true : na
+pivotl := min_lower == min_lower[2] and min_lower[2] != min_lower[3] ? true : na
+
+// plotshape(piv ? na : shrt ? na : pivoth ? max_upper + 2 : na, location=location.absolute, style=shape.labeldown, color=color.red, size=size.tiny, text="Pivot", textcolor=color.white, transp=0, offset=0)
+// plotshape(piv ? na : shrt ? na : pivotl ? min_lower - 2 : na, location=location.absolute, style=shape.labelup, color=color.blue, size=size.tiny, text="Pivot", textcolor=color.white, transp=0, offset=0)
+
+
+
+
+
+
+int OFFSET = input.int(4, '与前 N 个周期比较', tooltip = '将每个 K 线的收盘价与多少 K 线前的收盘价进行比较。')
+int THRESHOLD = input.int(7, '显示阈值', tooltip = '当序列达到多少后进行显示。')
+color UP_COLOR = input.color(color.green, '上升', inline = 'color')
+color DOWN_COLOR = input.color(color.red, '下降', inline = 'color')
+
+int seq = 0
+if close > close[OFFSET]
+    seq := math.max(nz(seq[1]), 0) + 1
+else if close < close[OFFSET]
+    seq := math.min(nz(seq[1]), 0) - 1
+
+// if math.abs(seq) >= THRESHOLD
+//     label.new(
+//       bar_index,
+//       high,
+//       str.tostring(math.abs(seq)),
+//       textcolor = seq > 0 ? UP_COLOR : DOWN_COLOR,
+//       style = label.style_none,
+//       yloc = seq > 0 ? yloc.abovebar : yloc.belowbar,
+//       size = size.small)
+
+
+plot(seq,title="TD 9/13")
+
+
+
+
+
+//******** DJDJG begin ****//////////
+
+S = 12
+P = 26
+M = 9
+
+DIFF = (ta.ema(close, S) - ta.ema(close, P))
+
+// plot(series=DIFF, title="DIFF", color=color.rgb(189, 215, 125),linewidth=3)
+// plot(series=DEA, title="DEA", color=color.blue,linewidth=3)
+// plot(MACD, title='MACD', style=plot.style_columns, color=MACD>0?color.new(#528056, 0):color.red)
+
+
+// 根据MACD交叉情况绘制图标
+// plotshape(series=ta.cross(DIFF, DEA) ? 1 : na, color=color.red, style=shape.triangleup, location=location.abovebar, size=size.small)
+// plotshape(series=ta.cross(DEA, DIFF) ? 1 : na, color=color.rgb(63, 63, 230), style=shape.triangledown, location=location.belowbar, size=size.small)
+
+// 计算BARSLAST的条件
+N1 = ta.barssince((nz(MACD[1]) >= 0) and (MACD < 0))
+M1 = ta.barssince((nz(MACD[1]) <= 0) and (MACD > 0))
+
+
+// 计算LLV和HHV
+CL1 = nz(ta.lowest(close,N1+1>0?N1+1:1))
+CL2 = nz(CL1[M1+1])
+CL3 = nz(CL2[M1+1])
+
+
+
+DIFL1 = nz(ta.lowest(DIFF, (N1 + 1)>0?N1+1:1))
+DIFL2 = nz(DIFL1[M1+1])
+DIFL3 = nz(DIFL2[M1+1])
+
+CH1 = nz(ta.highest(close, M1 + 1>0?M1+1:1))
+CH2 = nz(CH1[N1+1])
+CH3 = nz(CH2[N1+1])
+
+
+DIFH1 = nz(ta.highest(DIFF, (M1 + 1)>0?M1+1:1))
+DIFH2 = nz(DIFH1[N1+1])
+DIFH3 = nz(DIFH2[N1+1])
+
+// //直接底钝化 -> Zhijie_Di_Dunhua
+// //隔峰底钝化 -> Gefeng_Di_dunhua
+// //底部钝化 -> Dibu_dunhua
+// //底钝化 -> Di_dunhua
+// //底钝化消失 -> Di_Dunhua_Gone
+// //底部结构 -> DiBuJiegou
+// //底再次钝化 ->DiZaici_Dunhua
+// //底结构形成 -> Dijiegou_Xingcheng
+// //底结构消失 -> Dijiegou_Gone
+// //底结消失 -> Dijie_Gone
+// //底消失 -> Di_Gone
+
+
+Zhijie_Di_Dunhua = (CL1 < CL2) and ((DIFL1 > DIFL2) and ((nz(MACD[1]) < 0) and (DIFF < 0)))
+Gefeng_Di_dunhua = (CL1 < CL3) and (DIFL1 < DIFL2) and (DIFL1 > DIFL3) and (nz(MACD[1]) < 0) and (DIFF < 0)
+
+Dibu_dunhua = (Zhijie_Di_Dunhua or Gefeng_Di_dunhua) and (DIFF < 0)
+
+Di_dunhua = (nz(Dibu_dunhua[1]) == 0) and Dibu_dunhua
+Di_Dunhua_Gone = (nz(Zhijie_Di_Dunhua[1]) and (DIFL1 <= DIFL2) and (DIFF < DEA)) or (nz(Gefeng_Di_dunhua[1]) and (DIFL1 <= DIFL3) and (DIFF < DEA))
+DiBuJiegou = (nz(Dibu_dunhua[1]) and (math.abs(nz(DIFF[1])) >= (math.abs(DIFF) * 1.01)))
+
+DiZaici_Dunhua = (nz(DiBuJiegou[1]) and (Dibu_dunhua and ((math.abs(nz(DIFF[1])) * 1.01) <= math.abs(DIFF))))
+Dijiegou_Xingcheng = (nz(DiBuJiegou[1]) == 0) and DiBuJiegou
+Dijiegou_Gone = ((close < CL2) or (close < CL1)) and ((nz(DiBuJiegou[1]) or nz(DiBuJiegou)) and (not(nz(Di_dunhua[1])) and (ta.barssince(DiBuJiegou) >= 1)))
+Dijie_Gone = (not(ta.barssince(nz(Dijiegou_Gone[1])) >= 1) and Dijiegou_Gone)
+
+Di_Gone = (Di_Dunhua_Gone or Dijie_Gone) and not(Dibu_dunhua)
+
+
+
+// debug = Dijiegou_Xingcheng?1:0
+// plot(debug)
+
+////////////////////////
+
+// //直接顶钝化 -> Zhijie_Ding_Dunhua
+// //隔峰顶钝化 -> Gefeng_Ding_dunhua
+// //顶部钝化 -> Dingbu_dunhua
+// //顶钝化 -> Ding_dunhua
+// //顶钝化消失 -> Ding_Dunhua_Gone
+// //顶部结构 -> DingBuJiegou
+// //顶再次钝化 ->DingZaici_Dunhua
+// //顶结构形成 -> Dingjiegou_Xingcheng
+// //顶结构消失 -> Dingjiegou_Gone
+// //顶结消失 -> Dingjie_Gone
+// //顶消失 -> Ding_Gone
+
+Zhijie_Ding_Dunhua = (CH1 > CH2) and ((DIFH1 < DIFH2) and ((nz(MACD[1]) > 0) and (DIFF > 0)))
+Gefeng_Ding_dunhua = (CH1 > CH3) and (DIFH1 > DIFH2) and (DIFH1 < DIFH3) and (nz(MACD[1]) > 0) and (DIFF > 0)
+Dingbu_dunhua = (Zhijie_Ding_Dunhua or Gefeng_Ding_dunhua) and (DIFF > 0)
+Ding_dunhua = (nz(Dingbu_dunhua[1]) == 0) and Dingbu_dunhua and (DIFF > DEA)
+Ding_Dunhua_Gone = (nz(Zhijie_Ding_Dunhua[1]) and (DIFL1 >= DIFL2) and (DIFF > DEA)) or (nz(Gefeng_Ding_dunhua[1]) and (DIFL1 >= DIFL3) and (DIFF > DEA))
+DingBuJiegou = (nz(Dingbu_dunhua[1]) and ((nz(DIFF[1])) >= ((DIFF) * 1.01)))
+Dingjiegou_Xingcheng = (nz(DingBuJiegou[1]) == 0) and DingBuJiegou
+
+// debug2 = (nz(DIFH1) > nz(DIFH2))?-1:0
+// plot(debug2)
+debug3 = (Dingjiegou_Xingcheng)?-1:0
+plot(debug3)
+
+
+
+
+
+
+
+
+
+
+//******** DJDJG end ****//////////
+
+
+
+
+
+
+
+
+
+
+
+// //day bar parameter
+// sellCondition_1 = ((TREND1<TREND1[1]) and (TREND1[1]<TREND1[2])) or (TREND1 - TREND1[1] < -15 ) 
+
+// sellCondition_2 = ((TREND1<TREND1[1]) and TREND1[1] >90 and TREND1<85) 
+
+// QQE
+sellCondition_1 = (Redbar1 and Redbar2) and ( not (Redbar1[1] and Redbar2[1]))//current red but previous not red
+sellCondition_2 = (not (Greenbar1 and Greenbar2)) and (RsiMa2 - 50) //grey bar and not blue bar
+sellCondition_3 = ((Greenbar1[1] and Greenbar2[1])) and (sellCondition_2) //Change blue -> grey
+
+sellcount_1 = sellCondition_1?1:0
+sellcount_2 = sellCondition_3?1:0
+sellcount_3 = rsilesszero?1:0
+sellcount_4 = TREND1<TREND1[1]?1:0
+sellcount_5 = b5<b5[1]?1:0
+sellcount_6 = (seq >= 9)?1:0
+sellcount_7 = Dingjiegou_Xingcheng?1:0
+
+if sellcount_7>0
+    label.new(
+      bar_index,
+      high,
+      str.tostring("顶部结构形成"),
+      textcolor = color.red,
+      style = label.style_triangledown,
+      yloc = yloc.belowbar,
+      size = size.normal)
+      
+total_sell_count = sellcount_1 + sellcount_2 + sellcount_3+sellcount_4+sellcount_5 + sellcount_6*0.5 + sellcount_7*3
+    
+buy_back_condition_trend=if ta.sma(close,20)>ta.sma(close,50)
+    (TREND1>TREND1[1]) or (TREND1 - TREND1[1] > 15 )
+else
+    ((TREND1>TREND1[1]) and (TREND1>TREND1[2])) or (TREND1 - TREND1[1] > 15 )
+
+
+// //4h bar parameter
+// shortCondition = ((TREND1<TREND1[1]) and TREND1 <80) or (TREND1 - TREND1[1] < -15 )
+// buy_back_condition = ((TREND1>TREND1[1]) and (TREND1>TREND1[2]) and TREND1 > 30) or (TREND1 - TREND1[1] > 15 )
+
+
+buycount_1 = rsilargezero?1:0
+buycount_2 = buy_back_condition_trend?1:0
+buycount_3 = (Greenbar1 and Greenbar2)? 1:0
+buycount_4 = (rsi_Banker>0 and rsi_Banker>rsi_Banker[1])?1:0
+buycount_5 = (b5 > b5[1])?1:0
+buycount_6 = (seq <= -9)?1:0
+buycount_7 = Dijiegou_Xingcheng?1:0
+
+if buycount_7>0
+    label.new(
+      bar_index,
+      high,
+      str.tostring("底部结构形成"),
+      textcolor = color.green,
+      style = label.style_triangleup,
+      yloc = yloc.belowbar,
+      size = size.normal)
+
+total_buy_count = buycount_1 + buycount_2+buycount_3+buycount_4 + buycount_5 + buycount_6*0.5 + buycount_7*3
+
+
+total_buy_sell_count = total_buy_count - total_sell_count
+
+zhendang = (b5==b5[1] and b5[1] == b5[2])?1:0
+
+
+// buy_condition = (HDLY_longCondition or total_buy_count>1) and (TREND1 <80)
+// buy_condition = ((HDLY_longCondition and RSI_NEW >RSI_NEW[1]) or total_buy_count>1) and (TREND1 <80)
+buy_condition = ((HDLY_longCondition or total_buy_sell_count>1 or (total_buy_sell_count[1] == -3 and total_buy_sell_count ==0)) and (TREND1 <80)) and (not zhendang)
+
+// take_long_Profit_condition = ((sellCondition_1 or sellCondition_2) or (close < ta.sma(close,50))) and (not buy_condition)
+// take_long_Profit_condition = ((sellCondition_1 or sellCondition_2)) and (not buy_condition) and (BIG_MONEY1 <0.1)
+
+take_long_Profit_condition = (total_buy_sell_count<0) and (not buy_condition) and (BIG_MONEY1 <0.1)
+
+// take_long_Profit_condition = ((sellCondition_1 or sellCondition_3)) and (BIG_MONEY1 <0.1)
+
+intValue = buy_condition ? 1 : 0
+
+
+plot(total_sell_count, color=color.rgb(196, 22, 36), title="total_sell")
+plot(total_buy_count, color=color.blue, title="total_buy")
+// plot(total_buy_sell_count, color=color.blue, title="total_buy_sell_count")
+
+// plot(series=TREND1, title="TREND1_0", color=color.blue,linewidth=3)
+// plot(series=TREND1[1], title="TREND1_1", color=color.blue,linewidth=3)
+// plot(series=TREND1[2], title="TREND1_2", color=color.blue,linewidth=3)
+
+// 用于记录最高价的变量
+var float highest_price = na
+
+var bool takeProfitTriggered = na
+
+if (buy_condition and window())
+    highest_price := high
+    if(strategy.position_size == 0)
+        strategy.entry("Buy", strategy.long,qty=buyPositionSize)
+
+    if(strategy.position_size > 0 and strategy.position_size < buyPositionSize*0.5)
+        if(ta.barssince(takeProfitTriggered) >= 3)
+            strategy.close(id='Buy', when=window() and barstate.isconfirmed)
+            strategy.entry("Buy", strategy.long,qty=buyPositionSize)
+
+// 输入ATR的周期和止损倍数
+atr_length = 14 //ATR day length
+atr_multiplier_1 = input(2, title="ATR Multiplier")
+atr_multiplier_2 = input(3, title="ATR Multiplier")
+// 使用内置函数来计算ATR
+atr_value = ta.atr(length)
+stop_loss_1 = strategy.position_avg_price - atr_value * atr_multiplier_1
+stop_loss_2 = strategy.position_avg_price - atr_value * atr_multiplier_2
+
+// HDLY_stop_loss_condition = ((BIG_MONEY1 > BIG_MONEY1[1]) or  RSI_NEW < RSI_NEW[1] )and (BIG_MONEY1>0.5) 
+HDLY_stop_loss_condition = ((BIG_MONEY1 > BIG_MONEY1[1]) )and (BIG_MONEY1>0.5) 
+
+// plot(buy_condition, color=color.blue, title="1111Condition Met (0 or 1)")
+// plot(buyPositionSize, color=color.rgb(54, 193, 44), style=plot.style_histogram, title="Condition Met (0 or 1)")
+
+// 计算跟踪止损的水平
+trail_stop = highest_price *0.95
+
+//SPY/QQQ parameter
+// strategy.exit('多单止盈止损1', from_entry="Buy",qty_percent=60,profit=strategy.position_avg_price * 5, loss=strategy.position_avg_price * 2)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+// strategy.exit('多单止盈止损2', from_entry="Buy",qty_percent=40,profit=strategy.position_avg_price * 10, loss=strategy.position_avg_price * 4)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+
+
+// //SPXL parameter
+// strategy.exit('多单止盈止损1', from_entry="Buy",qty_percent=60,profit=strategy.position_avg_price * 10, loss=strategy.position_avg_price * 3)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+// strategy.exit('多单止盈止损2', from_entry="Buy",qty_percent=41,profit=strategy.position_avg_price * 15, loss=strategy.position_avg_price * 6)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+
+
+//SPXL parameter
+strategy.exit('多单止盈止损1', from_entry="Buy",qty_percent=60,profit=strategy.position_avg_price * 10, stop=stop_loss_1)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+if(strategy.openprofit>strategy.position_avg_price * 10)
+    takeProfitTriggered := true
+strategy.exit('多单止盈止损2', from_entry="Buy",qty_percent=41,profit=strategy.position_avg_price * 15, stop=stop_loss_2)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+
+strategy.close(id='Buy', when=take_long_Profit_condition or HDLY_stop_loss_condition and window() and barstate.isconfirmed)
+
+
+
+
+// shortCondition_1 = ((TREND1<TREND1[1]) and (TREND1[1]<TREND1[2])) or (TREND1 - TREND1[1] < -15 )
+
+// shortCondition_2 = ((TREND1<TREND1[1]) and TREND1[1] >100 and TREND1<90)
+
+// short_again_condition = (TREND1<TREND1[1] and TREND1[1] > TREND1[2] )
+
+
+// short_condition = (shortCondition_2 or short_again_condition) and BIG_MONEY1 <0.01
+// take_short_Profit_condition = ((buy_back_condition) and (not short_condition))
+
+
+// if (total_buy_sell_count<2 and window())
+//     strategy.entry("Sell", strategy.short,qty=shortPositionSize)
+
+// strategy.exit('空单止盈止损1', from_entry="Sell", qty_percent=60,profit=strategy.position_avg_price * 3, loss=strategy.position_avg_price * 2)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+// strategy.exit('空单止盈止损2', from_entry="Sell", qty_percent=41,profit=strategy.position_avg_price * 5, loss=strategy.position_avg_price * 1)  // generate full exit bracket (profit 10 points, loss 5 points per contract) from entry with name "long"
+// strategy.close(id='Sell', when=buy_condition and window())
+
+
+
+// Create a table
+var tableData = table.new(position = position.top_right, columns = 2, rows = 7)
+
+// Add data to the table
+table.cell(tableData, 0, 0, "MRSI")
+table.cell(tableData, 1, 0, str.tostring(RSI_NEW),bgcolor=RSI_NEW>RSI_NEW[1]?color.green:color.red)
+
+table.cell(tableData, 0, 1, "QQE MOD")
+table.cell(tableData, 1, 1, str.tostring(RsiMa2 - 50),bgcolor=RsiMa2>RsiMa2[1]?color.green:color.red)
+
+table.cell(tableData, 0, 2, "Trend")
+table.cell(tableData, 1, 2, str.tostring(TREND1),bgcolor=TREND1>TREND1[1]?color.green:color.red)
+
+table.cell(tableData, 0, 3, "MCDX")
+table.cell(tableData, 1, 3, str.tostring(rsi_Banker),bgcolor=rsi_Banker>rsi_Banker[1]?color.green:color.red)
+
+table.cell(tableData, 0, 4, "Buy Count")
+table.cell(tableData, 1, 4, str.tostring(total_buy_count),bgcolor=total_buy_count>=total_buy_count[1]?color.green:color.red)
+
+table.cell(tableData, 0, 5, "Sell Count")
+table.cell(tableData, 1, 5, str.tostring(total_sell_count),bgcolor=total_sell_count>total_sell_count[1]?color.green:color.red)
+
+table.cell(tableData, 0, 6, "OBV_MACD")
+table.cell(tableData, 1, 6, str.tostring(b5),bgcolor=b5>b5[1]?color.blue:color.red)
+
+
